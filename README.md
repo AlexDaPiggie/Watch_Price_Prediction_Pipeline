@@ -3,7 +3,7 @@
 ## Overview
 
 ### Performance
-This project builds a simple end-to-end Machine Learning pipeline for predicting watch prices. It prepares cleaned train and test sets, then loads/trains a fine-tuned Extra Trees regression pipeline. The final model achieves a reasonable performance on the test set: 
+This project builds a end-to-end Machine Learning pipeline for predicting Swiss Watch prices. It prepares cleaned train and test sets, then loads/trains a fine-tuned Extra Trees regression pipeline. The final model achieves a reasonable performance on the test set: 
 
 | Metric | Result | Meaning |
 | :--- | ---: | :--- |
@@ -100,24 +100,24 @@ about `$9M`
 | `condition` | Original condition field. | 212,922 | 74.84% |
 
 ## Data Cleaning
-`Data_Cleaning.py` does the first phase of the pipeline, which is cleaning  the input data. The logics are derived from experiments in the notebook `Cleaning_Experiment.ipynb`. 
+[`Data_Cleaning.py`](Data_Cleaning.py) does the first phase of the pipeline, which is cleaning  the input data. The logics are derived from experiments in the notebook [`Cleaning_Experiment.ipynb`](Cleaning_Experiment.ipynb). 
 
 
 The cleaning logics involve: 
 * Grouping techinques to summarize & impute missing values (nan)
 * Flagging techinuqes to extract important keywords
 
-**See the notebook `Cleaning_Experiment.ipynb` for more details**
+**See the notebook [`Cleaning_Experiment.ipynb`](Cleaning_Experiment.ipynb) for more details**
 
 ## Modeling
 
-`Modeling.py`  uses the cleaned train and test sets created from `Data_Cleaning.py`. The final model is a fine-tuned Extra Trees Regressor wrapped in a scikit-learn pipeline. This helps handle feature engineering, encoding, training, evaluation, and model saving.
+[`Modeling.py`](Modeling.py) uses the cleaned train and test sets created from [`Data_Cleaning.py`](Data_Cleaning.py). The final model is a fine-tuned Extra Trees Regressor wrapped in a scikit-learn pipeline. This helps handle feature engineering, encoding, training, evaluation, and model saving.
 
-**See the notebook `Tree_Modeling.ipynb` for more details**
+**See the notebook [`Tree_Modeling.ipynb`](Tree_Modeling.ipynb) for more details**
 
 ## Key info from EDA (Explonatory Data Analysis)
 
-Log Transformation make the signal of the `price` feature much more vivid. See the notebook `EDA.ipynb` for more details.
+Log Transformation make the signal of the `price` feature much more vivid. See the notebook [`EDA.ipynb`](EDA.ipynb) for more details.
 
 <p align = 'center'>
   <img src = 'Images_GIF/Original_Price.png' width = 45% alt = "Original">
@@ -138,11 +138,11 @@ Brand and Models are the strong features driving the price:
   <img src = 'Images_GIF/Model_price.png' width = '48%' alt = 'Brand vs price'>
 </p>
 
-**Further Analysis is described in the notebook `EDA.ipynb`**
+**Further Analysis is described in the notebook [`EDA.ipynb`](EDA.ipynb)**
     
 ## Feature Engineering
 
-The engineered features is created as below. View  the notebook `Tree_Modeling.ipynb` for the detailed process.
+The engineered features is created as below. View  the notebook [`Tree_Modeling.ipynb`](Tree_Modeling.ipynb) for the detailed process.
 
 ```mermaid
 flowchart LR
@@ -187,7 +187,7 @@ flowchart LR
 ```
 
 ## Model Selection
-### Linear Models (See `Linear_Modeling.ipynb` for more details)
+### Linear Models (See [`Linear_Modeling.ipynb`](Linear_Modeling.ipynb) for more details)
 Ridge Regression was used as the linear baseline because it is stable with many encoded features and uses L2 regularization to reduce overfitting.
 
 
@@ -201,7 +201,7 @@ Ridge Regression was used as the linear baseline because it is stable with many 
 
 #
 
-### Non-Linear Models (See more details in `Tree_Modeling.ipynb`)
+### Non-Linear Models (See more details in [`Tree_Modeling.ipynb`](Tree_Modeling.ipynb))
 HistGradientBoostingRegressor was used as the first non-linear baseline because it can learn feature interactions such as brand × model, condition × model, and material × brand.
 
 
@@ -239,7 +239,15 @@ The performance of the fine-tuned version improved slighly on validation set:
 'r2_log': 0.9399490035775266
 ```
 
-(See the notebook `Tree_Modeling.ipynb` for more details)
+(See the notebook [`Tree_Modeling.ipynb`](Tree_Modeling.ipynb) for more details)
 
-**The logic in Tree_Modeling.ipynb is converted to Modeling.py, finishing the second phase of the pipeline**
+**The logic in [Tree_Modeling.ipynb](Tree_Modeling.ipynb) is converted to [Modeling.py](Modeling.py), finishing the second phase of the pipeline**
+
+---
+
+## Authors
+- **Phong Nguyen (Alex)**
+- GitHub: [@AlexDaPiggie](https://github.com/AlexDaPiggie)
+- LinkedIn: [Hoai Phong Nguyen](https://www.linkedin.com/in/hoai-phong-nguyen-9367a4384/)
+- Portfolio: [Phong Nguyen](https://phongnguyen.vercel.app/)
 
