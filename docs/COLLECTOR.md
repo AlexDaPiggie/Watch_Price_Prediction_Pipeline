@@ -51,6 +51,28 @@ SQLite for now because it needs no server. The plan's Postgres can replace it la
 | `blocked` | the site refused; it is not worked around |
 | `error` | anything else; see `note` |
 
+## Backups
+
+Each run saves a verified, compressed copy to `data/backups/`: the last 7 days plus one per month for 6 months.
+
+```powershell
+python -m pipeline.backup --check
+```
+
+**The default folder is on the same disk as the database.** To keep copies elsewhere (another drive, or a synced cloud folder that is actually running), create `data/collector/settings.json`:
+
+```json
+{"backup_dir": "D:/watch-backups"}
+```
+
+To restore: stop any running collection, unpack the chosen `.db.gz` and save it as `data/collector/snapshots.db`.
+
+## Alerts
+
+A Windows notification and `data/collector/ALERT.txt` appear when a store was not read completely, a backup failed, the collector crashed, or more than 36 hours passed since the last good run. The file is removed after a clean run.
+
+Not covered: if the code cannot start at all (for example another git branch without `pipeline/` is checked out), or the PC stays off. Nothing can alert then.
+
 ## Rules
 
 robots.txt is obeyed, requests are 2 seconds apart, no logins, no proxies. Do not publish the collected data.

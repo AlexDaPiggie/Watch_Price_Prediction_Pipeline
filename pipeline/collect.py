@@ -1,21 +1,25 @@
-"""Take one snapshot of every store.
+"""Take one snapshot of every store, then back up the database.
 
 Usage: python -m pipeline.collect
-Exit code is 1 when any store was not read completely.
+Exit code is 1 when anything needs attention; a notification says what.
 """
 
 import json
 import sys
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+from pipeline import alert, backup
 from pipeline import store as database
 from pipeline.web import Blocked, fetch, read_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 STORES_PATH = Path(__file__).with_name("stores.json")
-DB_PATH = ROOT / "data" / "collector" / "snapshots.db"
+DB_PATH = backup.DB_PATH
 LOG_PATH = DB_PATH.with_name("collect.log")
+# a daily run that is later than this means at least one day was missed
+MAX_GAP_HOURS = 36
 
 
 def collect(db, stores, fetch=fetch, log=print):
@@ -37,10 +41,50 @@ def collect(db, stores, fetch=fetch, log=print):
     return all_ok
 
 
+def problems_since(db, run_id, now):
+    """What the user should know about the runs after `run_id`."""
+    problems = [
+        f"{store}: {status}"
+        for store, status in db.execute(
+            "SELECT store, status FROM runs WHERE id > ? AND status != 'ok' ORDER BY id",
+            (run_id,),
+        )
+    ]
+    last = db.execute(
+        "SELECT MAX(observed_at) FROM runs WHERE id <= ? AND status = 'ok'", (run_id,)
+    ).fetchone()[0]
+    if last:
+        hours = (now - datetime.fromisoformat(last)).total_seconds() / 3600
+        if hours > MAX_GAP_HOURS:
+            problems.append(f"no successful run for {hours / 24:.1f} days before this one")
+    return problems
+
+
+def run(db_path, stores, backup_folder, fetch=fetch, log=print, notify=alert.notify):
+    """Collect, back up, and report anything that went wrong. Returns an exit code."""
+    problems = []
+    try:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(database.connect(db_path)) as db:
+            before = db.execute("SELECT COALESCE(MAX(id), 0) FROM runs").fetchone()[0]
+            started = datetime.now(timezone.utc)
+            collect(db, stores, fetch=fetch, log=log)
+            problems = problems_since(db, before, started)
+        try:
+            log(f"backup {backup.make_backup(db_path, backup_folder)}")
+        except Exception as error:
+            problems.append(f"backup failed: {error}")
+    except Exception as error:  # a crash must be visible, not only an exit code
+        problems.append(f"collector crashed: {error!r}")
+    for problem in problems:
+        log(f"PROBLEM {problem}")
+    notify(problems)
+    return 1 if problems else 0
+
+
 def main():
     stores = json.loads(STORES_PATH.read_text(encoding="utf-8"))
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = database.connect(DB_PATH)
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     with LOG_PATH.open("a", encoding="utf-8") as log_file:
 
         def log(line):
@@ -49,9 +93,7 @@ def main():
             if sys.stdout:  # absent under pythonw
                 print(line, flush=True)
 
-        all_ok = collect(db, stores, log=log)
-    db.close()
-    return 0 if all_ok else 1
+        return run(DB_PATH, stores, backup.backup_dir(), log=log)
 
 
 if __name__ == "__main__":
