@@ -65,6 +65,8 @@ To restore: stop any running collection, unpack the chosen `.db.gz` and save it 
 
 robots.txt is obeyed, requests are 2 seconds apart, no logins, no proxies. Do not publish the collected data.
 
+Shopify dealers also ask automated visitors to sign requests (Web Bot Auth, see each dealer's `/agents.md`). The collector gives its name but does not sign yet. Signing must be added before the site goes public. For live lookups, use the dealers' official product search (`search_catalog` at `/api/ucp/mcp`).
+
 ## Listing labels (watch or not, brand, model)
 
 ```powershell

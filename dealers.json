@@ -10,5 +10,9 @@
   {"website": "thekeystone.com", "sells_only_preowned": true},
   {"website": "mrwatchley.com", "sells_only_preowned": true},
   {"website": "www.exquisitetimepieces.com", "sells_only_preowned": false},
-  {"website": "www.watchguynyc.com", "sells_only_preowned": false}
+  {"website": "www.watchguynyc.com", "sells_only_preowned": false},
+  {"website": "wristaficionado.com", "sells_only_preowned": false},
+  {"website": "huntingtoncompany.com", "sells_only_preowned": false},
+  {"website": "thewatchoutlet.com", "sells_only_preowned": false},
+  {"website": "shop.hodinkee.com", "sells_only_preowned": false}
 ]
