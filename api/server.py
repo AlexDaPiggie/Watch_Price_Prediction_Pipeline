@@ -71,7 +71,8 @@ def appraise(card: WatchCard):
     found_catalog = catalog()
     live = None
     if needs_live_lookup(found_catalog, card.brand, card.reference, datetime.now(timezone.utc)):
-        live = look_up(card.brand, normalize_reference(card.reference, normalize_brand(card.brand)))
+        brand = normalize_brand(card.brand)
+        live = look_up(found_catalog.brand_names[brand], normalize_reference(card.reference, brand))
         found_catalog = catalog()
     result = search_with_prices(found_catalog, f"{card.brand} {card.reference} {card.dial} dial",
                                 selected=WatchIdentity(card.brand, card.reference, card.dial))

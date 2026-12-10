@@ -14,7 +14,7 @@ Try `Rolex Daytona 126500LN black dial`, then select white. Try `Rolex Oyster Pe
 
 ## A watch we have nothing recent on
 
-`POST /v1/appraisals` first asks all dealers through their official product search, saves the listings whose title or `Reference:` line names exactly that brand and reference, then answers. It takes 15-45 seconds, and the response field `live_lookup` says how many dealers answered and what was found. The same watch is not asked for again for six hours. Dealers that have not answered after 35 seconds are left out. The code is in `collection/live_lookup.py`.
+`POST /v1/appraisals` first asks all dealers through their official product search, saves the listings whose title or `Reference:` line names exactly that brand and reference, then answers. It takes 15-45 seconds, and the response field `live_lookup` says how many dealers answered and what was found. The same watch is not asked for again for six hours. Dealers that have not answered after 35 seconds are left out. Because anyone can trigger it: only brands we already know are looked up, one lookup runs at a time, and at most 60 per hour; otherwise the saved data is returned and `live_lookup` is null. The code is in `collection/live_lookup.py`.
 
 The search gives no listing date, so a watch first seen this way adds to current prices but not to the history by month listed.
 

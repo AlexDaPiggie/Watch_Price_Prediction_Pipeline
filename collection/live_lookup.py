@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -21,9 +22,12 @@ from watch_matching.watch_identity import (
 DEADLINE_SECONDS = 35
 # the same watch is not asked for again within this time
 REMEMBER_SECONDS = 6 * 60 * 60
+# anyone can trigger a lookup, so dealers are protected from being flooded through us
+MAX_LOOKUPS_PER_HOUR = 60
 
 _one_at_a_time = threading.Lock()
-_recent = {}
+_recent = {}          # watch -> (when asked, result)
+_started = deque()    # when each lookup of the last hour began
 
 
 def is_same_watch(product, brand, reference):
@@ -79,38 +83,65 @@ def look_up(brand, reference, db_path=None, dealers=None,
             update_rates=ecb_exchange_rates.update):
     """Search all dealers for `reference` and save the matching listings.
 
-    Returns {"checked_at", "dealers_asked", "dealers_failed", "listings_found"}.
+    `brand` is saved with the listings, so pass a brand we already know, not raw
+    user input. Returns {"checked_at", "dealers_asked", "dealers_failed",
+    "listings_found"}, or None if too many lookups are going on to start one.
     """
     db_path = db_path or config.LISTINGS_DB_PATH
     dealers = config.DEALER_WEBSITES if dealers is None else dealers
     watch = (str(db_path), normalize_brand(brand), reference)
-    with _one_at_a_time:
-        remembered = _recent.get(watch)
-        if remembered and time.monotonic() - remembered[0] < REMEMBER_SECONDS:
-            return remembered[1]
-        name = ALIASES.get(normalize(brand), brand)
-        answers, failed = _ask_all(dealers, f"{name} {reference}", search)
-        now = datetime.now(timezone.utc)
-        found = 0
-        db = listings_db.connect(db_path)
-        try:
-            for store, (products, currency) in answers.items():
-                matches = keep_watches(
-                    [p for p in products if is_same_watch(p, brand, reference)], db_path)
-                if matches:
-                    found += listings_db.record_search_results(
-                        db, store, now.isoformat(timespec="seconds"), matches, currency, name)
-                    if currency != "USD":
-                        _refresh_rates(db, now, update_rates)
-        finally:
-            db.close()
-        result = {"checked_at": now.isoformat(timespec="seconds"), "dealers_asked": len(dealers),
-                  "dealers_failed": sorted(failed), "listings_found": found}
+    remembered = _recent.get(watch)
+    if remembered and time.monotonic() - remembered[0] < REMEMBER_SECONDS:
+        return remembered[1]
+    # others are not queued: they get the saved data right away
+    if not _one_at_a_time.acquire(blocking=False):
+        return None
+    try:
+        if not _within_hourly_limit():
+            return None
+        result = _search_and_save(brand, reference, db_path, dealers, search, keep_watches,
+                                  update_rates)
         # if nobody answered, let the next search try again
-        if answers:
+        if len(result["dealers_failed"]) < len(dealers):
             _recent[watch] = (time.monotonic(), result)
         return result
+    finally:
+        _one_at_a_time.release()
 
+
+def _within_hourly_limit():
+    """Count a new lookup, unless the last hour already had too many."""
+    now = time.monotonic()
+    while _started and now - _started[0] > 60 * 60:
+        _started.popleft()
+    for watch, (asked_at, _) in list(_recent.items()):
+        if now - asked_at > REMEMBER_SECONDS:
+            del _recent[watch]
+    if len(_started) >= MAX_LOOKUPS_PER_HOUR:
+        return False
+    _started.append(now)
+    return True
+
+
+def _search_and_save(brand, reference, db_path, dealers, search, keep_watches, update_rates):
+    name = ALIASES.get(normalize(brand), brand)
+    answers, failed = _ask_all(dealers, f"{name} {reference}", search)
+    now = datetime.now(timezone.utc)
+    found = 0
+    db = listings_db.connect(db_path)
+    try:
+        for store, (products, currency) in answers.items():
+            matches = keep_watches(
+                [p for p in products if is_same_watch(p, brand, reference)], db_path)
+            if matches:
+                found += listings_db.record_search_results(
+                    db, store, now.isoformat(timespec="seconds"), matches, currency, name)
+                if currency != "USD":
+                    _refresh_rates(db, now, update_rates)
+    finally:
+        db.close()
+    return {"checked_at": now.isoformat(timespec="seconds"), "dealers_asked": len(dealers),
+            "dealers_failed": sorted(failed), "listings_found": found}
 
 def _refresh_rates(db, now, update_rates):
     """Prices in other currencies need an exchange rate from the last few days."""

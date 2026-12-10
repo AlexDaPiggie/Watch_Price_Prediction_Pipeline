@@ -43,13 +43,19 @@ def fetch_bytes(url):
     return _download(url)[0]
 
 
-def _download(url):
+def fetch_once(url):
+    """Like fetch, but one quick try: for when someone is waiting for the answer."""
+    body, final_url = _download(url, tries=1, delay=0, timeout=10)
+    return body.decode("utf-8", "replace"), final_url
+
+
+def _download(url, tries=RETRIES, delay=DELAY_SECONDS, timeout=60):
     """Return (body, final url). Retries rate limits and server errors."""
-    for attempt in range(1, RETRIES + 1):
-        time.sleep(DELAY_SECONDS)
+    for attempt in range(1, tries + 1):
+        time.sleep(delay)
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
-            with urllib.request.urlopen(request, timeout=60, context=TLS) as response:
+            with urllib.request.urlopen(request, timeout=timeout, context=TLS) as response:
                 return response.read(MAX_BYTES), response.geturl()
         except urllib.error.HTTPError as error:
             if error.code in (401, 403):
@@ -59,7 +65,7 @@ def _download(url):
             problem = f"HTTP {error.code}"
         except OSError as error:
             problem = str(error)
-        if attempt < RETRIES:
+        if attempt < tries:
             time.sleep(15 * attempt)
     raise FetchError(f"{problem} for {url}")
 
@@ -70,7 +76,7 @@ def post_json(url, payload):
         "User-Agent": USER_AGENT, "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream"})
     try:
-        with urllib.request.urlopen(request, timeout=20, context=TLS) as response:
+        with urllib.request.urlopen(request, timeout=15, context=TLS) as response:
             return json.loads(response.read(MAX_BYTES))
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):

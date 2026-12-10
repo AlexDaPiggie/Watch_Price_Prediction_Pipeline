@@ -26,8 +26,12 @@ def search_with_prices(catalog, text, selected=None, now=None):
 
 
 def needs_live_lookup(catalog, brand, reference, now):
-    """True when no listing of this reference was checked recently."""
-    if not normalize_reference(reference, normalize_brand(brand)):
+    """True when no listing of this reference was checked recently.
+
+    Only for brands we already know: what a lookup finds is saved under the brand.
+    """
+    key = normalize_brand(brand)
+    if key not in catalog.brand_names or not normalize_reference(reference, key):
         return False
     return not any(seen_recently(row, now) for row in catalog.listings_of_reference(brand, reference))
 

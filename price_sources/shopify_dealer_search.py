@@ -7,16 +7,16 @@ be saved the same way. The search gives no listing date.
 import json
 
 import config
-from price_sources.polite_http import Blocked, FetchError, allowed, fetch, parse_robots, post_json
+from price_sources.polite_http import Blocked, FetchError, allowed, fetch_once, parse_robots, post_json
 
 RESULTS = 50
 
 
-def search(store, query, fetch=fetch, post=post_json):
+def search(store, query, fetch=fetch_once, post=post_json):
     """Return (products, currency) for one store."""
     try:
         robots, final = fetch(f"https://{store}/robots.txt")
-        host, rules = final.split("/")[2], parse_robots(robots)
+        host, rules = _same_site(store, final.split("/")[2]), parse_robots(robots)
     except FileNotFoundError:
         host, rules = store, []
     url = f"https://{host}/api/ucp/mcp"
@@ -34,6 +34,11 @@ def search(store, query, fetch=fetch, post=post_json):
         return [_as_feed_product(p) for p in found], next(iter(currencies), None)
     except (KeyError, IndexError, TypeError, ValueError) as error:
         raise FetchError(f"unexpected reply from {url}: {str(reply)[:200]}") from error
+
+
+def _same_site(store, redirected):
+    """Follow a dealer between www and bare domain, never to another site."""
+    return redirected if redirected.removeprefix("www.") == store.removeprefix("www.") else store
 
 
 def _as_feed_product(product):

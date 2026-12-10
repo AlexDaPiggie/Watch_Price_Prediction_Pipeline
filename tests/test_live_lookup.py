@@ -75,6 +75,23 @@ def test_search_keeps_what_the_full_feed_knew(tmp_path):
     db.close()
 
 
+def test_search_never_follows_a_redirect_to_another_site():
+    asked = []
+
+    def post(url, payload):
+        asked.append(url)
+        return search_reply()
+
+    for redirected in ("https://www.shop.test/robots.txt", "https://127.0.0.1/robots.txt"):
+        shopify_dealer_search.search("shop.test", "q", fetch=lambda url: ("", redirected), post=post)
+    assert asked == ["https://www.shop.test/api/ucp/mcp", "https://shop.test/api/ucp/mcp"]
+
+
+def test_lookups_are_limited_per_hour(tmp_path, monkeypatch):
+    monkeypatch.setattr(live_lookup, "MAX_LOOKUPS_PER_HOUR", 0)
+    assert look_up(tmp_path / "listings.db", lambda store, query: pytest.fail("asked"), ["shop.test"]) is None
+
+
 def test_unknown_reference_is_read_from_typed_text():
     assert reference_in_query("Omega 145.022 from 1969", "omega") == "145.022"
     assert reference_in_query("Omega Speedmaster 1969", "omega") is None
