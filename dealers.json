@@ -1,0 +1,14 @@
+[
+  {"website": "www.analogshift.com", "sells_only_preowned": true},
+  {"website": "www.watchaser.com", "sells_only_preowned": true},
+  {"website": "www.craftandtailored.com", "sells_only_preowned": true},
+  {"website": "www.belmontwatches.com", "sells_only_preowned": true},
+  {"website": "bulangandsons.com", "sells_only_preowned": true},
+  {"website": "hqmilton.com", "sells_only_preowned": true},
+  {"website": "oliverandclarke.com", "sells_only_preowned": true},
+  {"website": "goldammer.me", "sells_only_preowned": true},
+  {"website": "thekeystone.com", "sells_only_preowned": true},
+  {"website": "mrwatchley.com", "sells_only_preowned": true},
+  {"website": "www.exquisitetimepieces.com", "sells_only_preowned": false},
+  {"website": "www.watchguynyc.com", "sells_only_preowned": false}
+]

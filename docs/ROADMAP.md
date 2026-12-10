@@ -1,0 +1,20 @@
+# Roadmap
+
+Goal: photo or reference number in, price history and forecast out. Free data sources only.
+
+| Step | What | Status |
+| :--- | :--- | :--- |
+| 1 | Remove daily scheduling, alerts and the dot map | done |
+| 2 | Reorganize code into folders named by job | done |
+| 3 | History: use sold listings already collected, read more reference numbers, add web archives and more dealers | next |
+| 4 | Any watch: if data is missing, fetch live, answer in under 60 seconds, save it | |
+| 5 | Forecast 3, 6 and 12 months as ranges, shown only if it passes a test on past data | |
+| 6 | Connect the watch detector: its web page shows the price chart under the identified watch | |
+| 7 | Deploy on free hosting, collect about once a month in the cloud | |
+
+## Decisions
+
+- No paid data, and nothing taken from other price trackers.
+- Too little data means no forecast: show what exists and say so. Rare watches may borrow the trend of similar ones, clearly labeled.
+- All dial colors of a reference may be combined, labeled as mixed, with buttons to narrow down.
+- Public site shows charts and links back to dealers. No dealer photos, no raw data downloads.

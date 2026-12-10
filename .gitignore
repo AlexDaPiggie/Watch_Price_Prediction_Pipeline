@@ -4,3 +4,4 @@ Watches.csv
 __pycache__
 *.joblib
 data/
+.pytest_cache
