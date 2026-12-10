@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import config
-from api.watch_report import search_with_prices
+from api.watch_report import listing_history, search_with_prices
 from price_history.weekly_price_history import price_history
 from watch_matching.catalog_search import CatalogSearch
 from watch_matching.watch_catalog import build_watch_catalog
@@ -52,6 +52,13 @@ def search(q: str = Query(min_length=2, max_length=250)):
     return search_with_prices(catalog(), q)
 
 
+@app.get("/v1/listing-history")
+def history_by_listing_date(brand: str = Query(max_length=100), reference: str = Query(max_length=60),
+                            dial: str | None = Query(default=None, max_length=60)):
+    """Monthly asking prices by listing date. Leave dial out to combine all dials."""
+    return listing_history(catalog(), config.LISTINGS_DB_PATH, brand, reference, dial)
+
+
 @app.post("/v1/appraisals")
 def appraise(card: WatchCard):
     """Current prices and price history for an exact brand, reference and dial."""
@@ -61,4 +68,8 @@ def appraise(card: WatchCard):
     result["history"] = (price_history(config.LISTINGS_DB_PATH, config.PRICE_ARCHIVE_DB_PATH,
                                        found_catalog.watch_for(result["watch"]))
                          if result["watch"] else [])
+    found = result["watch"]
+    result["listing_history"] = (listing_history(found_catalog, config.LISTINGS_DB_PATH, found["brand"],
+                                                 found["reference"], found["dial"] or None)
+                                 if found else None)
     return result

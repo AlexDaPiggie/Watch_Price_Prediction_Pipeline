@@ -12,6 +12,11 @@ from watch_matching.text_normalization import normalize
 
 REFERENCE_TOKEN = r"[A-Z0-9]+(?:[./-][A-Z0-9]+)*"
 MARKED = re.compile(r"\b(?:ref(?:erence)?|mpn)\b\s*[.:#]?\s*(" + REFERENCE_TOKEN + r")", re.I)
+# A "Reference: X" line in a description. The colon is required: running text often
+# mentions other references. Bracelet, clasp and buckle numbers are not the watch's.
+DESCRIPTION_FIELD = re.compile(
+    r"(?<!BRACELET )(?<!CLASP )(?<!BUCKLE )\bREF(?:ERENCE)?\.?(?: (?:NO|NUMBER)\.?)? ?: ?("
+    + REFERENCE_TOKEN + r")")
 ROLEX = re.compile(r"\bM?(\d{4,6}[A-Z]{0,4})(?:-\d{4})?(?![\w.-])", re.I)
 DIALS = {
     "white": "white", "black": "black", "blue": "blue", "green": "green",
@@ -55,12 +60,21 @@ def reference_in_title(title, brand, references):
     known = set()
     for token in re.findall(REFERENCE_TOKEN, title):
         key = normalize_reference(token, brand)
-        if key in references and not re.fullmatch(r"(?:19|20)\d{2}", token):
+        # three digits without "Ref" are usually a model or movement name: Seamaster 300, Cal. 321
+        if (key in references and len(re.findall(r"\d", key)) >= 4
+                and not re.fullmatch(r"(?:19|20)\d{2}", token)):
             known.add(key)
     keys = known
     if not keys and brand == "rolex":
         # Bare numbers are often years. The Rolex fallback accepts only six digits.
         keys = {match[1] for match in ROLEX.finditer(title) if len(re.match(r"\d+", match[1])[0]) == 6}
+    return next(iter(keys)) if len(keys) == 1 else None
+
+
+def reference_in_description(description, brand):
+    """The single reference number in a labelled field of the description."""
+    keys = {key for token in DESCRIPTION_FIELD.findall((description or "").upper())
+            if (key := normalize_reference(token, brand))}
     return next(iter(keys)) if len(keys) == 1 else None
 
 

@@ -14,7 +14,7 @@ from watch_matching.brand_and_model_extractor import ALIASES
 from watch_matching.text_normalization import normalize
 from watch_matching.watch_identity import (
     WatchIdentity, condition_in_title, dial_color_in_title, normalize_brand,
-    normalize_reference, reference_in_title,
+    normalize_reference, reference_in_description, reference_in_title,
 )
 from web_links import https_url_or_none
 
@@ -94,7 +94,8 @@ def build_watch_catalog(listings_db_path, reference_csv_path, archive_db_path=No
     for row in latest_watch_listings(listings_db_path):
         title = row["title"] or ""
         brand = normalize_brand(row["brand"])
-        reference = reference_in_title(title, brand, known_references[brand])
+        reference = (reference_in_title(title, brand, known_references[brand])
+                     or reference_in_description(row["description"], brand))
         if not reference or not row["handle"]:
             continue
         base = watches.get(WatchIdentity(brand, reference))

@@ -1,29 +1,33 @@
 """Download daily exchange rates from the European Central Bank."""
 
-import re
+import io
+import zipfile
 
 from database.exchange_rates import save_rates
-from price_sources.polite_http import fetch
+from price_sources.polite_http import fetch_bytes
 
-# the last 90 days, so rates for missed days are filled in too
-URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
+# every day since 1999: listing dates go back years, so old rates are needed too
+URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip"
 
 
-def parse(xml):
-    """Return (date, currency, units per euro) rows from the ECB file."""
+def parse(archive):
+    """Return (date, currency, units per euro) rows from the zipped ECB table."""
+    with zipfile.ZipFile(io.BytesIO(archive)) as files:
+        lines = files.read(files.namelist()[0]).decode("utf-8").splitlines()
+    currencies = lines[0].split(",")[1:]
     rows = []
-    for date, block in re.findall(r"""<Cube time=['"]([\d-]+)['"]>(.*?)</Cube>""", xml, re.S):
+    for line in lines[1:]:
+        date, *values = line.split(",")
         rows.append((date, "EUR", 1.0))
-        rows += [
-            (date, currency, float(rate))
-            for currency, rate in re.findall(r"""currency=['"]([A-Z]{3})['"] rate=['"]([\d.]+)['"]""", block)
-        ]
+        rows += [(date, currency.strip(), float(value))
+                 for currency, value in zip(currencies, values)
+                 if currency.strip() and value.strip() not in ("", "N/A")]
     return rows
 
 
-def update(db, fetch=fetch):
-    """Store the newest rates. Returns the latest date held."""
-    rows = parse(fetch(URL)[0])
+def update(db, fetch=fetch_bytes):
+    """Store all rates. Returns the latest date held."""
+    rows = parse(fetch(URL))
     if not rows:
         raise ValueError("no rates found in the ECB file")
     save_rates(db, rows)

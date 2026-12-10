@@ -12,7 +12,9 @@ from price_sources.common_crawl_archive import price_from_capture
 from price_sources.csv_price_import import parse_price_row
 from watch_matching.catalog_search import CatalogSearch
 from watch_matching.watch_catalog import Listing, Watch, build_watch_catalog
-from watch_matching.watch_identity import WatchIdentity, dial_color_in_title, reference_in_title
+from watch_matching.watch_identity import (
+    WatchIdentity, dial_color_in_title, reference_in_description, reference_in_title,
+)
 
 
 def build_catalog(*paths):
@@ -57,6 +59,14 @@ def test_reference_and_dial_extraction_ignore_years_and_bracelet_colors():
     assert reference_in_title("2020 Rolex", "rolex", {"2020"}) is None
     assert reference_in_title("Omega Ref 012345 Ref 678910", "omega", set()) is None
     assert dial_color_in_title("Rolex blue dial and black bracelet", "Oyster Perpetual") == "blue"
+
+
+def test_description_reference_needs_a_labelled_field():
+    assert reference_in_description("Year: 1987 Case Reference: 16753 Dial: black", "rolex") == "16753"
+    assert reference_in_description("The Daytona replaced reference 6263.", "rolex") is None
+    assert reference_in_description("Reference: 1675 Bracelet reference: 7836", "rolex") == "1675"
+    assert reference_in_description("Reference: N/A", "omega") is None
+    assert reference_in_title("Omega Seamaster 300", "omega", {"300"}) is None
 
 
 def test_catalog_works_with_collector_database_without_fx(tmp_path):

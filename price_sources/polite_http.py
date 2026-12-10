@@ -32,13 +32,24 @@ class FetchError(Exception):
 
 
 def fetch(url):
-    """Return (body text, final url). Retries rate limits and server errors."""
+    """Return (body text, final url)."""
+    body, final_url = _download(url)
+    return body.decode("utf-8", "replace"), final_url
+
+
+def fetch_bytes(url):
+    """The body as it is, for files that are not text."""
+    return _download(url)[0]
+
+
+def _download(url):
+    """Return (body, final url). Retries rate limits and server errors."""
     for attempt in range(1, RETRIES + 1):
         time.sleep(DELAY_SECONDS)
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(request, timeout=60, context=TLS) as response:
-                return response.read(MAX_BYTES).decode("utf-8", "replace"), response.geturl()
+                return response.read(MAX_BYTES), response.geturl()
         except urllib.error.HTTPError as error:
             if error.code in (401, 403):
                 raise Blocked(f"HTTP {error.code} for {url}") from error

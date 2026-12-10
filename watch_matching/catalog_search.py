@@ -45,6 +45,13 @@ class CatalogSearch:
         """The Watch behind a summary returned by search."""
         return self.watches[WatchIdentity(normalize_brand(summary["brand"]), summary["reference"], summary["dial"])]
 
+    def listings_of_reference(self, brand, reference, dial=None):
+        """Dealer listings of one reference. With no dial, all dials together."""
+        brand = normalize_brand(brand)
+        variants = self.dial_variants.get((brand, normalize_reference(reference, brand)), [])
+        return [listing for identity in variants if dial is None or identity.dial == dial
+                for listing in self.watches[identity].listings]
+
     def similar_watches(self, text, target=None, brand=None, limit=8):
         query = self.vectors[self.position[target]] if target else self.vectorizer.transform([text])
         scores = (self.vectors @ query.T).toarray().ravel()

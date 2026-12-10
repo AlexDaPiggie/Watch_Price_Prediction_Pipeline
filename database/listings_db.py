@@ -245,7 +245,7 @@ def latest_watch_listings(path):
         converted = "ROUND(s.price / f.per_eur * usd.per_eur, 2)" if has_rates else "NULL"
         db.row_factory = sqlite3.Row
         return db.execute(f"""
-            SELECT l.store, l.product_id, l.title, l.image_url, l.handle, l.last_seen,
+            SELECT l.store, l.product_id, l.title, l.description, l.image_url, l.handle, l.last_seen,
                    e.brand, e.model, l.variants, l.product_type, s.status,
                    CASE WHEN r.currency = 'USD' THEN s.price ELSE {converted} END AS price_usd
             FROM listings l JOIN enriched e USING (store, product_id)
@@ -270,3 +270,45 @@ def available_prices_per_visit(db, store, product_id, since, until):
         WHERE r.store=? AND r.status='ok' AND r.observed_at BETWEEN ? AND ?
             AND s.status='available' AND s.price>0
     """, (product_id, product_id, store, since, until)).fetchall()
+
+
+def price_and_listing_date(db, store, product_id):
+    """(date listed, last known price in US dollars), or None if either is unknown.
+
+    The price is converted with the rate of the listing date, not of today.
+    """
+    row = db.execute("""
+        SELECT l.published_at, s.price,
+               COALESCE(r.currency, (SELECT currency FROM runs x WHERE x.store=s.store
+                   AND x.currency IS NOT NULL ORDER BY x.id DESC LIMIT 1))
+        FROM listings l JOIN states s USING (store, product_id) JOIN runs r ON r.id=s.run_id
+        WHERE l.store=? AND l.product_id=? AND s.price>0 AND l.published_at IS NOT NULL
+        ORDER BY s.run_id DESC LIMIT 1
+    """, (store, product_id)).fetchone()
+    if not row:
+        return None
+    listed_at, price, currency = row
+    if currency != "USD":
+        price = _to_usd(db, price, currency, listed_at[:10])
+    return (listed_at, price) if price else None
+
+
+def _to_usd(db, price, currency, day):
+    """None when there is no exchange rate within a week before `day`."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='fx_rates'").fetchone():
+        return None
+    rates = dict(db.execute("""
+        SELECT currency, per_eur FROM fx_rates WHERE currency IN (?, 'USD') AND date=(
+            SELECT MAX(date) FROM fx_rates WHERE date BETWEEN date(?, '-7 days') AND ?)
+    """, (currency, day, day)).fetchall())
+    if currency not in rates or "USD" not in rates:
+        return None
+    return round(price / rates[currency] * rates["USD"], 2)
+
+
+def days_with_more_listings_than(db, count):
+    """(store, day) pairs where the store listed more than `count` products."""
+    return set(db.execute("""
+        SELECT store, substr(published_at, 1, 10) AS day FROM listings
+        WHERE published_at IS NOT NULL GROUP BY store, day HAVING COUNT(*) > ?
+    """, (count,)).fetchall())

@@ -26,6 +26,11 @@
   .card { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0 }
   .card button { grid-column:1/-1; justify-self:start }
   .trend { height:104px; margin:8px 0 }
+  .listed { display:block; width:100%; height:auto; margin:6px 0 2px }
+  .listed text { fill:var(--muted); font-size:12px }
+  .listed line { stroke:var(--line) }
+  .listed .spread { stroke:#8a7249; stroke-width:2 }
+  .listed circle { fill:var(--amber) }
   #variants { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 }
   #variants button[aria-pressed=true] { border-color:var(--amber); color:var(--amber) }
   figure { margin:0 }
@@ -58,6 +63,7 @@
       <div id="variants" aria-label="Dial variants"></div>
       <div id="photo"></div>
       <div id="prices"></div>
+      <div id="listed"></div>
       <div id="history"></div>
       <div id="neighbors"></div>
     </section>
@@ -99,6 +105,59 @@ function trend(series, parent) {
     ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = '#e2b978'; ctx.fill();
   });
 }
+function svg(tag, attributes, parent, text) {
+  const item = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) item.setAttribute(name, value);
+  if (text) item.textContent = text;
+  parent.append(item);
+  return item;
+}
+function listingChart(months, parent) {
+  const chart = svg('svg', {class:'listed', viewBox:'0 0 700 220', role:'img', 'aria-label':'Median asking price by month listed. Exact prices follow.'}, parent);
+  const monthNumber = point => Number(point.month.slice(0,4)) * 12 + Number(point.month.slice(5));
+  const first = monthNumber(months[0]), span = monthNumber(months.at(-1)) - first || 1;
+  const low = Math.min(...months.map(point => point.low_usd)), high = Math.max(...months.map(point => point.high_usd));
+  const x = point => 74 + 612 * (monthNumber(point) - first) / span;
+  const y = price => high === low ? 100 : 180 - 160 * (price - low) / (high - low);
+  for (const price of high === low ? [low] : [low, (low + high) / 2, high]) {
+    svg('line', {x1:66, x2:694, y1:y(price), y2:y(price)}, chart);
+    svg('text', {x:60, y:y(price) + 4, 'text-anchor':'end'}, chart, format(price, 'USD'));
+  }
+  for (const point of months) {
+    svg('line', {class:'spread', x1:x(point), x2:x(point), y1:y(point.low_usd), y2:y(point.high_usd)}, chart);
+    const dot = svg('circle', {cx:x(point), cy:y(point.median_usd), r:Math.min(7, 2 + Math.sqrt(point.listings))}, chart);
+    svg('title', {}, dot, `${point.month}: ${format(point.median_usd, 'USD')} median of ${point.listings}`);
+  }
+  svg('text', {x:74, y:212}, chart, months[0].month);
+  svg('text', {x:686, y:212, 'text-anchor':'end'}, chart, months.at(-1).month);
+}
+function showListingHistory(data) {
+  const parent = byId('listed'); parent.replaceChildren();
+  element('hr', '', parent);
+  element('h3', data.dials_mixed ? 'Asking price by month listed · all dial colors mixed' : 'Asking price by month listed · this dial', parent);
+  if (!data.series.length) element('p', 'No dated listings found.', parent);
+  for (const series of data.series) {
+    element('p', `${series.market} · ${series.listings} listing${series.listings === 1 ? '' : 's'}`, parent);
+    if (series.months.length > 1) listingChart(series.months, parent);
+    if (!series.trend_ready) element('small', 'Too few listings to call this a trend.', parent);
+    const details = element('details', '', parent);
+    element('summary', 'Monthly prices and listings', details);
+    const list = element('ul', '', details);
+    series.months.forEach(point => {
+      const row = element('li', `${point.month} · ${format(point.median_usd, 'USD')} median · ${point.listings} listing(s) `, list);
+      point.sources.forEach((url, index) => link(`[${index + 1}] `, url, row));
+    });
+  }
+}
+async function showAllDials({brand, reference}) {
+  const request = state.request;
+  try {
+    const data = await api('/v1/listing-history?' + new URLSearchParams({brand, reference}));
+    if (request === state.request) showListingHistory(data);
+  } catch (error) {
+    if (request === state.request) byId('status').textContent = error.message;
+  }
+}
 function render(result) {
   const watch = result.watch;
   const options = result.variants;
@@ -114,6 +173,10 @@ function render(result) {
     button.setAttribute('aria-pressed', String(option.dial === watch?.dial));
     button.addEventListener('click', () => select(option));
   });
+  if (options.length > 1) element('button', 'All dials', variants).addEventListener('click', () => showAllDials(candidate));
+  byId('listed').replaceChildren();
+  if (result.listing_history) showListingHistory(result.listing_history);
+  else if (candidate) showAllDials(candidate);
   const photo = byId('photo'); photo.replaceChildren();
   if (result.image) {
     const figure = element('figure', '', photo);
