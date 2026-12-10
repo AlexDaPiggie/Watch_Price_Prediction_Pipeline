@@ -28,6 +28,13 @@ ALIASES = {
     "baume and mercier": "Baume & Mercier", "baume & mercier": "Baume & Mercier",
     "fp journe": "F.P. Journe", "f p journe": "F.P. Journe", "iwc": "IWC",
     "girard perregaux": "Girard-Perregaux",
+    "kurono": "Kurono Tokyo", "kurono tokyo": "Kurono Tokyo", "marathon watch": "Marathon",
+    "nivada": "Nivada Grenchen", "nivada grenchen": "Nivada Grenchen",
+    "nomos glashutte": "NOMOS", "nomos": "NOMOS", "schaumburg": "Schaumburg Watch",
+    "schaumburg watch": "Schaumburg Watch", "rolex custom": "Rolex",
+    # product lines that some shops put in the brand field
+    **{f"seiko {line}": "Seiko" for line in
+       ("5 sports", "astron", "discover more", "essentials", "lx line", "presage", "prospex")},
 }
 # collection names too generic to identify anything
 GENERIC_MODELS = {

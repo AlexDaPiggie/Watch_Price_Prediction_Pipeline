@@ -40,3 +40,9 @@ def test_title_beats_a_wrong_shop_brand_field():
     extractor.brands = {"tudor": "Tudor", "rolex": "Rolex"}
     assert extractor.brand_from_rules("Tudor Submariner 9410", "Rolex") == "Tudor"
     assert extractor.brand_from_rules("1980 Submariner", "Rolex") == "Rolex"
+
+
+def test_product_lines_count_as_their_brand():
+    brands = build_brands(["Seiko Prospex"] * 5 + ["Marathon Watch"] * 5, ["Seiko"])
+    assert find_phrase("seiko prospex sla049", brands) == "Seiko"
+    assert brands["seiko prospex"] == "Seiko" and brands["marathon watch"] == "Marathon"

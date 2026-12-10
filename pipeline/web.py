@@ -5,9 +5,12 @@ robots.txt is obeyed. A refusal (401/403) ends the visit; it is never worked aro
 
 import json
 import re
+import ssl
 import time
 import urllib.error
 import urllib.request
+
+import certifi
 
 USER_AGENT = "watch-sellthrough-research/0.1"
 DELAY_SECONDS = 2
@@ -15,6 +18,12 @@ PAGE_SIZE = 250
 MAX_PAGES = 100
 MAX_BYTES = 40_000_000
 RETRIES = 3
+
+
+# Python on Windows cannot complete some certificate chains from the system store
+# alone, so the Mozilla bundle is added. Certificates are always verified.
+TLS = ssl.create_default_context()
+TLS.load_verify_locations(certifi.where())
 
 
 class Blocked(Exception):
@@ -31,7 +40,7 @@ def fetch(url):
         time.sleep(DELAY_SECONDS)
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=60, context=TLS) as response:
                 return response.read(MAX_BYTES).decode("utf-8", "replace"), response.geturl()
         except urllib.error.HTTPError as error:
             if error.code in (401, 403):

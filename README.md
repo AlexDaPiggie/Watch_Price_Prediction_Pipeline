@@ -1,5 +1,9 @@
 # Watch Price Prediction Pipeline 
 
+## Watch Map demo
+
+Search for a watch, compare nearby references, and inspect asking prices or source-linked historical records by dial variant. The [Watch Map guide](docs/WATCH_MAP.md) has the local demo commands, data provenance, and held-out pricing results. The original Extra Trees pipeline is described below.
+
 ## Overview
 
 ### Performance

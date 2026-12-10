@@ -1,0 +1,83 @@
+"""Conservative watch reference and dial extraction from dealer titles."""
+
+import re
+from dataclasses import dataclass
+
+from ml.text import normalize
+
+
+REFERENCE_TOKEN = r"[A-Z0-9]+(?:[./-][A-Z0-9]+)*"
+MARKED = re.compile(r"\b(?:ref(?:erence)?|mpn)\b\s*[.:#]?\s*(" + REFERENCE_TOKEN + r")", re.I)
+ROLEX = re.compile(r"\bM?(\d{4,6}[A-Z]{0,4})(?:-\d{4})?(?![\w.-])", re.I)
+DIALS = {
+    "white": "white", "black": "black", "blue": "blue", "green": "green",
+    "yellow": "yellow", "pink": "pink", "red": "red", "silver": "silver",
+    "champagne": "champagne", "brown": "brown", "grey": "gray", "gray": "gray",
+    "purple": "purple", "orange": "orange", "salmon": "salmon",
+    "turquoise": "turquoise", "tiffany blue": "turquoise", "turquoise blue": "turquoise",
+    "mustard yellow": "yellow", "coral red": "red", "ice blue": "ice blue",
+    "mother of pearl": "mother of pearl",
+}
+DIAL_PHRASE = "|".join(sorted(DIALS, key=len, reverse=True))
+EXPLICIT_DIAL = re.compile(rf"\b({DIAL_PHRASE})(?: sunburst| lacquer| matte| gloss)? dial\b")
+OYSTER_DIAL = re.compile(rf"\b({DIAL_PHRASE})\b(?!\s+(?:strap|bracelet|bezel|gold|steel))")
+CONDITION = re.compile(r"\b(unworn|like new|excellent condition|very good condition|good condition|fair condition)\b")
+
+
+def reference_key(value, brand):
+    value = (value or "").strip().upper()
+    if not re.fullmatch(REFERENCE_TOKEN, value) or len(re.findall(r"\d", value)) < 3:
+        return None
+    if brand == "rolex":
+        rolex = ROLEX.fullmatch(value)
+        if rolex:
+            value = rolex[1]
+    return value
+
+
+def title_reference(title, brand, references):
+    title = (title or "").upper()
+    marked = {key for token in MARKED.findall(title) if (key := reference_key(token, brand))}
+    if marked:
+        return next(iter(marked)) if len(marked) == 1 else None
+    known = set()
+    for token in re.findall(REFERENCE_TOKEN, title):
+        key = reference_key(token, brand)
+        if key in references and not re.fullmatch(r"(?:19|20)\d{2}", token):
+            known.add(key)
+    keys = known
+    if not keys and brand == "rolex":
+        # Bare numbers are often years. The Rolex fallback accepts only six digits.
+        keys = {match[1] for match in ROLEX.finditer(title) if len(re.match(r"\d+", match[1])[0]) == 6}
+    return next(iter(keys)) if len(keys) == 1 else None
+
+
+def dial_name(title, model=""):
+    title = normalize(title)
+    model = normalize(model)
+    if "celebration" in title.split() and (
+        "oyster perpetual" in model or re.search(r"\bcelebration (?:motif|dial)\b", title)
+    ):
+        return "celebration"
+    if "daytona" in model:
+        if "reverse panda" in title:
+            return "black"
+        if "panda" in title.split():
+            return "white"
+    matches = EXPLICIT_DIAL.findall(title)
+    if not matches and "oyster perpetual" in model:
+        matches = OYSTER_DIAL.findall(title)
+    names = {DIALS[match] for match in matches}
+    return next(iter(names)) if len(names) == 1 else None
+
+
+def condition_name(title):
+    match = CONDITION.search(normalize(title))
+    return match[1].removesuffix(" condition") if match else "unknown"
+
+
+@dataclass(frozen=True, order=True)
+class Identity:
+    brand: str
+    reference: str
+    dial: str = ""

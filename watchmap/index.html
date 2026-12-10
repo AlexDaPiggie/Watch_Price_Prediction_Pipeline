@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watch Map</title>
+<style>
+  * { box-sizing:border-box }
+  :root { color-scheme:dark; --ink:#f3ebdd; --muted:#a9a29a; --line:#373530; --amber:#e2b978; --panel:#1d1e1b }
+  body { margin:0; background:#141512; color:var(--ink); font:15px system-ui,sans-serif }
+  main { max-width:1350px; margin:auto; padding:34px clamp(18px,4vw,58px) 54px }
+  h1,h2 { font-family:Georgia,serif; font-weight:400; margin:0 }
+  h1 { font-size:clamp(2.8rem,6vw,5rem); line-height:1; letter-spacing:-.055em; margin-bottom:22px }
+  h2 { font-size:1.6rem; margin-bottom:10px }
+  h3 { font-size:.9rem; margin:14px 0 6px }
+  label,small { color:var(--muted) }
+  label { display:block; font-size:.8rem; margin-bottom:5px }
+  button,input { font:inherit; border:1px solid #545149; border-radius:5px; padding:9px 11px }
+  input { width:100%; min-width:0; background:#161714; color:var(--ink) }
+  button { color:var(--ink); background:#282922; cursor:pointer }
+  button:hover,button:focus-visible { border-color:var(--amber) }
+  button.primary { color:#241a0c; border-color:var(--amber); background:var(--amber); font-weight:650 }
+  .query { display:grid; grid-template-columns:1fr auto; gap:8px; max-width:740px }
+  #status { min-height:1.2em; margin:12px 0 18px; color:var(--muted) }
+  .layout { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr); gap:16px; align-items:start }
+  .panel { border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:19px }
+  .map { position:sticky; top:16px }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  canvas { display:block; width:100%; height:clamp(338px,54vh,590px); background:#121411; border:1px solid var(--line); border-radius:6px; margin:14px 0 10px }
+  .legend { font-size:.8rem; display:flex; gap:16px; color:var(--muted); flex-wrap:wrap }
+  .legend span::before { content:'●'; margin-right:5px; color:var(--dot,#807d72) }
+  .card { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0 }
+  .card button { grid-column:1/-1; justify-self:start }
+  .trend { height:104px; margin:8px 0 }
+  #variants { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 }
+  #variants button[aria-pressed=true] { border-color:var(--amber); color:var(--amber) }
+  figure { margin:0 }
+  figure img { width:100%; height:200px; object-fit:contain; border-radius:6px; background:#131411; margin-bottom:5px }
+  a { color:var(--amber); overflow-wrap:anywhere }
+  p { margin:8px 0 }
+  details { margin:8px 0; color:var(--muted) }
+  ol,ul { padding-left:19px; margin:7px 0 }
+  li { margin-bottom:4px }
+  hr { border:0; border-top:1px solid var(--line); margin:17px 0 }
+  @media(max-width:850px) { .layout { grid-template-columns:1fr } .map { position:static } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Watch Map</h1>
+  <form id="search-form">
+    <label for="query">Search for a watch</label>
+    <div class="query"><input id="query" required minlength="2" maxlength="250" value="Rolex Daytona 126500LN black dial"><button class="primary">Find watch</button></div>
+  </form>
+  <p id="status" role="status"></p>
+  <div class="layout">
+    <section class="panel map" aria-labelledby="map-title">
+      <div class="bar"><h2 id="map-title">Catalog map</h2><button id="fit" type="button">Fit catalog</button></div>
+      <small id="catalog-size"></small>
+      <canvas id="map" role="img" aria-label="Watch catalog scatter plot. Similar watches are listed alongside the chart."></canvas>
+      <div class="legend"><span>Catalog</span><span style="--dot:#7aad9e">Similar watches</span><span style="--dot:#e2b978">Selected watch</span></div>
+    </section>
+    <section class="panel" aria-labelledby="result-title">
+      <h2 id="result-title">Watch details</h2>
+      <p id="result-label"></p>
+      <form id="card" class="card" style="display:none">
+        <div><label for="brand">Brand</label><input id="brand" required maxlength="100"></div>
+        <div><label for="reference">Reference</label><input id="reference" required maxlength="60"></div>
+        <div><label for="dial">Dial</label><input id="dial" maxlength="60"></div>
+        <button>Apply changes</button>
+      </form>
+      <div id="variants" aria-label="Dial variants"></div>
+      <div id="photo"></div>
+      <div id="prices"></div>
+      <div id="history"></div>
+      <div id="neighbors"></div>
+    </section>
+  </div>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const canvas = byId('map');
+const format = (price, currency) => new Intl.NumberFormat('en-US', {style:'currency',currency,maximumFractionDigits:0}).format(price);
+const state = {points:[], result:null, focus:true, request:0};
+function element(tag, text, parent) {
+  const item = document.createElement(tag);
+  if (text) item.textContent = text;
+  if (parent) parent.append(item);
+  return item;
+}
+function link(label, url, parent) {
+  const a = element('a', label, parent);
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return a;
+}
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json();
+  if (!response.ok) throw Error(typeof body.detail === 'string' ? body.detail : 'Check the watch details and try again.');
+  return body;
+}
+function draw() {
+  const {width, height} = canvas.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = width * scale; canvas.height = height * scale;
+  const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
+  const selected = state.result?.watch;
+  const neighbors = state.result?.neighbors || [];
+  const focus = [selected, ...neighbors].filter(Boolean);
+  const bounds = state.focus && focus.length ? focus : state.points;
+  if (!bounds.length) return;
+  const xs = bounds.map(point => point.x), ys = bounds.map(point => point.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const spanX = Math.max(maxX - minX, .22) * 1.25, spanY = Math.max(maxY - minY, .22) * 1.25;
+  const centerX = (maxX + minX) / 2, centerY = (maxY + minY) / 2;
+  function dot(point, color, radius) {
+    const x = width * (.5 + (point.x - centerX) / spanX), y = height * (.5 - (point.y - centerY) / spanY);
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+    if (point === selected) { ctx.strokeStyle = '#f3ebdd'; ctx.lineWidth = 1.3; ctx.stroke(); }
+  }
+  state.points.forEach(point => dot(point, '#66645888', 1.75));
+  neighbors.forEach(point => dot(point, '#7aad9e', 4.5));
+  if (selected) dot(selected, '#e2b978', 7);
+}
+function trend(series, parent) {
+  const chart = element('canvas', '', parent);
+  chart.className = 'trend'; chart.width = 600; chart.height = 130;
+  chart.setAttribute('role', 'img');
+  chart.setAttribute('aria-label', 'Weekly median price observations. Exact prices follow.');
+  const ctx = chart.getContext('2d');
+  const weeks = series.weeks.filter(week => week.listings >= 3);
+  const times = weeks.map(week => Date.parse(week.week));
+  const values = weeks.map(week => week.median);
+  const low = Math.min(...values), high = Math.max(...values);
+  weeks.forEach((week, index) => {
+    const x = 22 + 556 * (times[index] - times[0]) / (times.at(-1) - times[0]);
+    const y = high === low ? 65 : 110 - 90 * (week.median - low) / (high - low);
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = '#e2b978'; ctx.fill();
+  });
+}
+function render(result) {
+  state.result = result; state.focus = true;
+  const watch = result.watch;
+  const options = result.variants;
+  const candidate = watch || options[0];
+  byId('card').style.display = candidate ? 'grid' : 'none';
+  byId('brand').value = candidate?.brand || '';
+  byId('reference').value = candidate?.reference || '';
+  byId('dial').value = watch?.dial || '';
+  byId('result-label').textContent = watch?.label || ({choose_variant:'Choose a dial for this reference.',similar:'Similar watches found.',unknown:'No confident match.'})[result.match];
+  const variants = byId('variants'); variants.replaceChildren();
+  options.forEach(option => {
+    const button = element('button', option.dial, variants);
+    button.setAttribute('aria-pressed', String(option.dial === watch?.dial));
+    button.addEventListener('click', () => select(option));
+  });
+  const photo = byId('photo'); photo.replaceChildren();
+  if (result.image) {
+    const figure = element('figure', '', photo);
+    const image = element('img', '', figure);
+    image.alt = watch.label; image.referrerPolicy = 'no-referrer';
+    image.addEventListener('error', () => image.replaceWith(element('p', 'The dealer photo could not be loaded.')));
+    image.src = result.image.url;
+    link('Photo source', result.image.source, element('figcaption', '', figure));
+  } else if (watch) element('p', 'No verified dial photo available.', photo);
+  const prices = byId('prices'); prices.replaceChildren();
+  if (watch) {
+    element('hr', '', prices); element('h3', 'Recently checked asking prices', prices);
+    if (!result.prices.length) element('p', 'No fresh comparables for this match.', prices);
+    for (const group of result.prices) {
+      const range = group.range?.map(price => format(price, 'USD')).join(' to ')
+        || (group.market === 'Market unclassified' ? 'Market classification needed for a range' : 'Too few comparable listings for a range');
+      element('p', `${group.market} · ${group.condition} · ${range}`, prices);
+      const details = element('details', '', prices);
+      element('summary', `${group.count} listing${group.count === 1 ? '' : 's'}`, details);
+      const list = element('ul', '', details);
+      group.comparables.forEach(item => {
+        const date = new Date(item.checked_at).toLocaleString();
+        link(`${format(item.price_usd, 'USD')} · ${item.title} · ${date}`, item.url, element('li', '', list));
+      });
+    }
+  }
+  const history = byId('history'); history.replaceChildren();
+  if (watch?.dial) {
+    element('hr', '', history); element('h3', 'Price history', history);
+    if (!result.history?.length) element('p', 'No dated records for this dial.', history);
+    else if (!result.history.some(series => series.trend_ready)) element('p', 'Too few comparable weeks to show a trend.', history);
+    for (const series of result.history || []) {
+      const details = element('details', '', history);
+      element('summary', `${series.source} · ${series.market} · ${series.condition} · ${series.currency}`, details);
+      if (series.trend_ready) { details.open = true; trend(series, details); }
+      const list = element('ul', '', details);
+      series.weeks.forEach(week => {
+        const row = element('li', `Week of ${week.week} · ${format(week.median, series.currency)} median · ${week.listings} listing(s) `, list);
+        week.sources.forEach((url, index) => link(`[${index + 1}] `, url, row));
+      });
+    }
+  }
+  const neighbors = byId('neighbors'); neighbors.replaceChildren();
+  if (result.neighbors.length) {
+    element('hr', '', neighbors); element('h3', 'Similar watches', neighbors);
+    const list = element('ul', '', neighbors);
+    result.neighbors.forEach(point => element('button', point.label, element('li', '', list)).addEventListener('click', () => select(point)));
+  }
+  draw();
+}
+async function update(fetchResult) {
+  const request = ++state.request;
+  byId('status').textContent = 'Looking up watch…';
+  try {
+    const result = await fetchResult();
+    if (request !== state.request) return;
+    render(result); byId('status').textContent = '';
+  } catch (error) {
+    if (request === state.request) byId('status').textContent = error.message;
+  }
+}
+function appraise(card) {
+  return api('/v1/appraisals', {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(card)});
+}
+function select({brand, reference, dial}) { update(() => appraise({brand,reference,dial})); }
+function search() {
+  update(async () => {
+    const result = await api('/v1/search?q=' + encodeURIComponent(byId('query').value.trim()));
+    return result.watch ? appraise(result.watch) : result;
+  });
+}
+byId('search-form').addEventListener('submit', event => {event.preventDefault(); search();});
+byId('card').addEventListener('submit', event => {event.preventDefault(); select({brand:byId('brand').value,reference:byId('reference').value,dial:byId('dial').value});});
+byId('fit').addEventListener('click', () => {state.focus = !state.focus; draw();});
+new ResizeObserver(draw).observe(canvas);
+api('/v1/map/points').then(result => {
+  state.points = result.points; byId('catalog-size').textContent = `${result.catalog_size.toLocaleString()} catalog entries · ${result.points.length.toLocaleString()} shown`;
+  draw(); search();
+}).catch(error => {byId('status').textContent = error.message;});
+</script>
+</body>
+</html>

@@ -1,3 +1,6 @@
+certifi
+fastapi
+uvicorn
 kagglehub
 numpy
 pandas

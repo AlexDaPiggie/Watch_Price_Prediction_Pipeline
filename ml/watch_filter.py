@@ -13,14 +13,16 @@ from ml.text import normalize
 WATCH_TYPES = {
     "watch", "watches", "vintage watches", "modern watches", "neo vintage watches",
     "timepiece", "modern timepiece", "magnus walker timepiece", "wrist watch", "montre",
-    "pre owned watch",
+    "pre owned watch", "pre owned watches", "custom watches", "custom bezel",
+    # one shop sorts watches by stock kind, with accessories typed separately
+    "new", "pre owned", "poc", "nap",
 }
 OTHER_TYPES = {
     "strap", "strap for", "watch strap", "watch bands", "nato", "bracelet", "bag",
     "watch box", "watch pouch", "watch roll", "watch tool", "tool", "tools", "book",
     "accessory", "accessories", "accesories", "watch accessories", "clock", "vintage ads",
     "vintage collectibles", "merch", "necklace", "earrings", "engagement ring",
-    "sun glasses", "wallets & money clips", "doxa rubber strap",
+    "sun glasses", "wallets & money clips", "doxa rubber strap", "jewelry", "pendent", "pendant",
 }
 
 

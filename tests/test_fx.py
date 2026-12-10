@@ -1,0 +1,51 @@
+import json
+
+from pipeline import fx
+from pipeline import store as database
+from pipeline.collect import run
+
+XML = """<Cube>
+<Cube time="2026-11-26"><Cube currency="USD" rate="1.20"/><Cube currency="CHF" rate="0.90"/></Cube>
+<Cube time="2026-11-25"><Cube currency="USD" rate="1.10"/><Cube currency="CHF" rate="0.90"/></Cube>
+</Cube>"""
+
+
+def visit(db, store, when, currency, price="90"):
+    product = {"id": 1, "title": "W", "variants": [{"available": True, "price": price}]}
+    database.record(db, store, when, [product], True, currency)
+
+
+def test_prices_use_the_latest_rate_on_or_before_the_day():
+    db = database.connect(":memory:")
+    visit(db, "swiss", "2026-11-25T12:00:00+00:00", "CHF")
+    visit(db, "euro", "2026-11-29T12:00:00+00:00", "EUR")  # a weekend: no rate that day
+    visit(db, "usa", "2026-11-26T12:00:00+00:00", "USD")
+    assert fx.update(db, fetch=lambda url: (XML, url)) == "2026-11-26"
+    rows = dict(db.execute("SELECT store, price_usd FROM prices_usd").fetchall())
+    assert rows == {"swiss": 110.0, "euro": 108.0, "usa": 90.0}
+
+
+def test_missing_currency_falls_back_to_the_stores_known_one():
+    db = database.connect(":memory:")
+    visit(db, "swiss", "2026-11-25T12:00:00+00:00", "CHF")
+    visit(db, "swiss", "2026-11-26T12:00:00+00:00", None, price="180")
+    fx.update(db, fetch=lambda url: (XML, url))
+    latest = db.execute("SELECT currency, price_usd FROM prices_usd ORDER BY run_id DESC").fetchone()
+    assert latest == ("CHF", 240.0)
+
+
+def test_a_failing_step_is_reported_and_the_rest_still_runs(tmp_path):
+    def site(url):
+        if url.endswith(("robots.txt", "meta.json")):
+            return ("" if url.endswith("robots.txt") else "{}"), url
+        product = {"id": 1, "title": "W", "variants": [{"available": True, "price": "1"}]}
+        return json.dumps({"products": [product]}), url
+
+    def broken(db_path):
+        raise ValueError("no rates")
+
+    done, seen = [], []
+    code = run(tmp_path / "a.db", ["shop"], tmp_path / "out", fetch=site, log=lambda line: None,
+               notify=seen.append, steps=(("exchange rates", broken), ("cleaning", done.append)))
+    assert code == 1 and seen == [["exchange rates failed: no rates"]]
+    assert done and list((tmp_path / "out").glob("*.gz"))

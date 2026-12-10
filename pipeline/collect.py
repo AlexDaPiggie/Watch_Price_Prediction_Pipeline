@@ -1,4 +1,4 @@
-"""Take one snapshot of every store, then back up the database.
+"""Take one snapshot of every store, convert prices, clean listings, then back up.
 
 Usage: python -m pipeline.collect
 Exit code is 1 when anything needs attention; a notification says what.
@@ -10,7 +10,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pipeline import alert, backup
+from pipeline import alert, backup, fx
 from pipeline import store as database
 from pipeline.web import Blocked, fetch, read_catalog
 
@@ -60,8 +60,25 @@ def problems_since(db, run_id, now):
     return problems
 
 
-def run(db_path, stores, backup_folder, fetch=fetch, log=print, notify=alert.notify):
-    """Collect, back up, and report anything that went wrong. Returns an exit code."""
+def update_rates(db_path):
+    with closing(database.connect(db_path)) as db:
+        return f"rates up to {fx.update(db)}"
+
+
+def clean_listings(db_path):
+    # imported here: these libraries are slow to load and collection does not need them
+    from pipeline import enrich
+
+    with closing(database.connect(db_path)) as db:
+        return f"{enrich.enrich(db, enrich.load_reference(enrich.REFERENCE_PATH))} listings"
+
+
+# run after collection, before the backup; each may fail without stopping the others
+AFTER_COLLECTION = (("exchange rates", update_rates), ("cleaning", clean_listings))
+
+
+def run(db_path, stores, backup_folder, fetch=fetch, log=print, notify=alert.notify, steps=()):
+    """Collect, post-process, back up, and report problems. Returns an exit code."""
     problems = []
     try:
         db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,6 +87,11 @@ def run(db_path, stores, backup_folder, fetch=fetch, log=print, notify=alert.not
             started = datetime.now(timezone.utc)
             collect(db, stores, fetch=fetch, log=log)
             problems = problems_since(db, before, started)
+        for name, step in steps:
+            try:
+                log(f"{name}: {step(db_path)}")
+            except Exception as error:
+                problems.append(f"{name} failed: {error}")
         try:
             log(f"backup {backup.make_backup(db_path, backup_folder)}")
         except Exception as error:
@@ -93,7 +115,7 @@ def main():
             if sys.stdout:  # absent under pythonw
                 print(line, flush=True)
 
-        return run(DB_PATH, stores, backup.backup_dir(), log=log)
+        return run(DB_PATH, stores, backup.backup_dir(), log=log, steps=AFTER_COLLECTION)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Watch Map - Implementation Plan
 
-Working title. Status: draft for step-by-step discussion. Nothing here is built yet.
+The first local demo is implemented on SQLite. It has reference and dial matching, a search-driven map, recent asking-price comparables, and a historical auction pilot. See [Watch Map guide](WATCH_MAP.md) for current behavior and measurements. The sections below describe the broader product roadmap.
 
 ## 1. Product
 
