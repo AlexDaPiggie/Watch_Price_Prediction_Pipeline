@@ -6,8 +6,8 @@ Goal: photo or reference number in, price history and forecast out. Free data so
 | :--- | :--- | :--- |
 | 1 | Remove daily scheduling, alerts and the dot map | done |
 | 2 | Reorganize code into folders named by job | done |
-| 3 | History: use sold listings already collected (done), read more reference numbers (done), add web archives and more dealers | in progress |
-| 4 | Any watch: if data is missing, fetch live through the dealers' official product search, answer in under 60 seconds, save it | |
+| 3 | History: use sold listings already collected (done), read more reference numbers (done), add more dealers (done; web archives had too little to be worth it) | done |
+| 4 | Any watch: if data is missing, fetch live through the dealers' official product search, answer in under 60 seconds, save it | done |
 | 5 | Forecast 3, 6 and 12 months as ranges, shown only if it passes a test on past data | |
 | 6 | Connect the watch detector: its web page shows the price chart under the identified watch | |
 | 7 | Deploy on free hosting, sign requests to dealers (Web Bot Auth) before going public, collect about once a month in the cloud | |

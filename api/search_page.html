@@ -187,8 +187,9 @@ function render(result) {
     link('Photo source', result.image.source, element('figcaption', '', figure));
   } else if (watch) element('p', 'No verified dial photo available.', photo);
   const prices = byId('prices'); prices.replaceChildren();
-  if (watch) {
+  if (watch || result.prices.length) {
     element('hr', '', prices); element('h3', 'Recently checked asking prices', prices);
+    if (result.prices_dials_mixed) element('p', 'All dials combined.', prices);
     if (!result.prices.length) element('p', 'No fresh comparables for this match.', prices);
     for (const group of result.prices) {
       const range = group.range?.map(price => format(price, 'USD')).join(' to ')
@@ -229,13 +230,23 @@ function render(result) {
 async function update(fetchResult) {
   const request = ++state.request;
   byId('status').textContent = 'Looking up watch…';
+  const slow = setTimeout(() => {
+    if (request === state.request) byId('status').textContent = 'Asking dealer websites now. This can take up to a minute…';
+  }, 2000);
   try {
     const result = await fetchResult();
     if (request !== state.request) return;
-    render(result); byId('status').textContent = '';
+    render(result); byId('status').textContent = liveSummary(result.live_lookup);
   } catch (error) {
     if (request === state.request) byId('status').textContent = error.message;
+  } finally {
+    clearTimeout(slow);
   }
+}
+function liveSummary(live) {
+  if (!live) return '';
+  const answered = live.dealers_asked - live.dealers_failed.length;
+  return `Just checked ${answered} of ${live.dealers_asked} dealers: ${live.listings_found || 'no'} matching listing${live.listings_found === 1 ? '' : 's'}.`;
 }
 function appraise(card) {
   return api('/v1/appraisals', {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(card)});
@@ -244,7 +255,8 @@ function select({brand, reference, dial}) { update(() => appraise({brand,referen
 function search() {
   update(async () => {
     const result = await api('/v1/search?q=' + encodeURIComponent(byId('query').value.trim()));
-    return result.watch ? appraise(result.watch) : result;
+    const wanted = result.watch || (result.asked && {...result.asked, dial: ''});
+    return wanted ? appraise(wanted) : result;
   });
 }
 byId('search-form').addEventListener('submit', event => {event.preventDefault(); search();});

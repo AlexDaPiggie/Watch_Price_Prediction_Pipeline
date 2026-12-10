@@ -22,6 +22,8 @@ TREND_MONTHS = 3
 TREND_LISTINGS_PER_MONTH = 3
 # more than this from one dealer in one day is a bulk upload, not new stock
 BULK_UPLOAD_PER_DAY = 60
+# dealers put $1 and the like on items without a real price
+PLACEHOLDER_PRICE_BELOW_USD = 50
 
 
 def prices_by_listing_month(listings_db_path: Path, listings):
@@ -33,7 +35,8 @@ def prices_by_listing_month(listings_db_path: Path, listings):
             if listing.variants != 1:
                 continue
             found = price_and_listing_date(db, listing.store, listing.product_id)
-            if found and (listing.store, found[0][:10]) not in bulk_days:
+            if (found and found[1] >= PLACEHOLDER_PRICE_BELOW_USD
+                    and (listing.store, found[0][:10]) not in bulk_days):
                 listed_at, price_usd = found
                 by_market[listing.market][listed_at[:7]].append((price_usd, listing.url))
     return [_series(market, months) for market, months in sorted(by_market.items())]

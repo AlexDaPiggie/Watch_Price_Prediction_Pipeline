@@ -17,10 +17,10 @@ def seen_recently(listing, now):
     return timedelta() <= now - checked <= MAX_AGE
 
 
-def current_asking_prices(watch, now):
+def current_asking_prices(listings, now):
     """One group per market and condition, with a middle-half price range if there is enough data."""
     grouped = defaultdict(list)
-    for row in watch.listings:
+    for row in listings:
         if (row.variants == 1 and row.status == "available" and row.price_usd and row.price_usd > 0
                 and seen_recently(row, now)):
             grouped[row.market, row.condition].append(row)

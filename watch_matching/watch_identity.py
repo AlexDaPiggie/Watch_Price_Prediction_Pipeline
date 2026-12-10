@@ -71,6 +71,14 @@ def reference_in_title(title, brand, references):
     return next(iter(keys)) if len(keys) == 1 else None
 
 
+def reference_in_query(text, brand):
+    """The single number in typed text that can only be a reference, even an unknown one."""
+    keys = {key for token in re.findall(REFERENCE_TOKEN, (text or "").upper())
+            if (key := normalize_reference(token, brand))
+            and len(re.findall(r"\d", key)) >= 4 and not re.fullmatch(r"(?:19|20)\d{2}", token)}
+    return next(iter(keys)) if len(keys) == 1 else None
+
+
 def reference_in_description(description, brand):
     """The single reference number in a labelled field of the description."""
     keys = {key for token in DESCRIPTION_FIELD.findall((description or "").upper())

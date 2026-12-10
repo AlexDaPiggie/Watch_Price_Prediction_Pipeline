@@ -11,7 +11,7 @@ Given a watch reference number: show current asking prices and price history fro
 | Fetching from the internet | `price_sources/` |
 | Which watch a title means (brand, reference, dial) | `watch_matching/` |
 | Current prices and price history | `price_history/` |
-| The collection run | `collection/` |
+| The collection run, the live lookup of one watch | `collection/` |
 | Web endpoints and the search page | `api/` |
 | Accuracy measurements | `evaluations/` |
 

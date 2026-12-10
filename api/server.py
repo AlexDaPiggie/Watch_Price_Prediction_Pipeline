@@ -1,6 +1,7 @@
 """The web API. Run with: python -m uvicorn api.server:app"""
 
 import sqlite3
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,11 +10,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import config
-from api.watch_report import listing_history, search_with_prices
+from api.watch_report import listing_history, needs_live_lookup, search_with_prices
+from collection.live_lookup import look_up
 from price_history.weekly_price_history import price_history
 from watch_matching.catalog_search import CatalogSearch
 from watch_matching.watch_catalog import build_watch_catalog
-from watch_matching.watch_identity import WatchIdentity
+from watch_matching.watch_identity import WatchIdentity, normalize_brand, normalize_reference
 
 SEARCH_PAGE = Path(__file__).with_name("search_page.html")
 app = FastAPI(title="Watch Prices", version="0.1.0")
@@ -61,8 +63,16 @@ def history_by_listing_date(brand: str = Query(max_length=100), reference: str =
 
 @app.post("/v1/appraisals")
 def appraise(card: WatchCard):
-    """Current prices and price history for an exact brand, reference and dial."""
+    """Current prices and price history for an exact brand, reference and dial.
+
+    If we have nothing recent for the reference, every dealer is asked first,
+    which can take up to a minute.
+    """
     found_catalog = catalog()
+    live = None
+    if needs_live_lookup(found_catalog, card.brand, card.reference, datetime.now(timezone.utc)):
+        live = look_up(card.brand, normalize_reference(card.reference, normalize_brand(card.brand)))
+        found_catalog = catalog()
     result = search_with_prices(found_catalog, f"{card.brand} {card.reference} {card.dial} dial",
                                 selected=WatchIdentity(card.brand, card.reference, card.dial))
     result["history"] = (price_history(config.LISTINGS_DB_PATH, config.PRICE_ARCHIVE_DB_PATH,
@@ -72,4 +82,5 @@ def appraise(card: WatchCard):
     result["listing_history"] = (listing_history(found_catalog, config.LISTINGS_DB_PATH, found["brand"],
                                                  found["reference"], found["dial"] or None)
                                  if found else None)
+    result["live_lookup"] = live
     return result

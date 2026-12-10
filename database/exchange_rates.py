@@ -30,6 +30,13 @@ FROM priced;
 """
 
 
+def latest_date(db):
+    """The newest day that has rates, or None."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='fx_rates'").fetchone():
+        return None
+    return db.execute("SELECT MAX(date) FROM fx_rates").fetchone()[0]
+
+
 def save_rates(db, rows):
     """rows: (date, currency, units per euro). Existing days are overwritten."""
     db.executescript(SCHEMA)

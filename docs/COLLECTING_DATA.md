@@ -65,7 +65,7 @@ To restore: stop any running collection, unpack the chosen `.db.gz` and save it 
 
 robots.txt is obeyed, requests are 2 seconds apart, no logins, no proxies. Do not publish the collected data.
 
-Shopify dealers also ask automated visitors to sign requests (Web Bot Auth, see each dealer's `/agents.md`). The collector gives its name but does not sign yet. Signing must be added before the site goes public. For live lookups, use the dealers' official product search (`search_catalog` at `/api/ucp/mcp`).
+Shopify dealers also ask automated visitors to sign requests (Web Bot Auth, see each dealer's `/agents.md`). The collector gives its name but does not sign yet. Signing must be added before the site goes public. Live lookups use the dealers' official product search (`search_catalog` at `/api/ucp/mcp`). It requires a public profile saying who is asking: `dealer_search_agent_profile.json`, served from this repository through jsDelivr. The address is in `config.py` and names the branch, so change it there if the branch is renamed or merged.
 
 ## Listing labels (watch or not, brand, model)
 

@@ -3,6 +3,7 @@
 A refusal (401/403) ends the visit; it is never worked around.
 """
 
+import json
 import re
 import ssl
 import time
@@ -61,6 +62,22 @@ def _download(url):
         if attempt < RETRIES:
             time.sleep(15 * attempt)
     raise FetchError(f"{problem} for {url}")
+
+
+def post_json(url, payload):
+    """Send JSON, return the JSON reply. No retries: someone is waiting for the answer."""
+    request = urllib.request.Request(url, json.dumps(payload).encode(), {
+        "User-Agent": USER_AGENT, "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream"})
+    try:
+        with urllib.request.urlopen(request, timeout=20, context=TLS) as response:
+            return json.loads(response.read(MAX_BYTES))
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            raise Blocked(f"HTTP {error.code} for {url}") from error
+        raise FetchError(f"HTTP {error.code} for {url}") from error
+    except (OSError, ValueError) as error:
+        raise FetchError(f"{error} for {url}") from error
 
 
 def parse_robots(text):

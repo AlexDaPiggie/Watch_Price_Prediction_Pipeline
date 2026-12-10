@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
     store TEXT NOT NULL,
     observed_at TEXT NOT NULL,
-    status TEXT NOT NULL,          -- ok, partial, suspicious, blocked, error
+    status TEXT NOT NULL,          -- ok, partial, suspicious, blocked, error, search
     products INTEGER NOT NULL,
     currency TEXT,
     note TEXT
@@ -89,7 +89,7 @@ def _number(value):
         return None
 
 
-def _plain_text(markup):
+def plain_text(markup):
     text = html.unescape(re.sub(r"<[^>]+>", " ", markup or ""))
     return re.sub(r"\s+", " ", text).strip()
 
@@ -111,7 +111,7 @@ def summarize_product(product):
         "vendor": product.get("vendor"),
         "product_type": product.get("product_type"),
         "tags": json.dumps(product.get("tags") or []),
-        "description": _plain_text(product.get("body_html")),
+        "description": plain_text(product.get("body_html")),
         "sku": next((v["sku"] for v in variants if v.get("sku")), None),
         "image_url": images[0].get("src") if images else None,
         "variants": len(variants),
@@ -195,6 +195,46 @@ def record(db, store, observed_at, products, complete, currency=None, note=""):
                     counts["missing"] += 1
                     add_state(product_id, last_seen, "missing", None, None)
     return counts
+
+
+def record_search_results(db, store, observed_at, products, currency, brand):
+    """Save watches found by searching a store. Returns how many were saved.
+
+    A search shows only part of a store, so it never marks anything missing, and
+    it never erases what the full feed told us about a listing.
+    """
+    items = [item for item in map(summarize_product, products) if item["price"]]
+    with db:
+        db.executescript(LABELS_TABLE.replace("DROP TABLE IF EXISTS enriched;", "")
+                         .replace("CREATE TABLE enriched", "CREATE TABLE IF NOT EXISTS enriched"))
+        run_id = db.execute(
+            "INSERT INTO runs (store, observed_at, status, products, currency, note) "
+            "VALUES (?,?,'search',?,?,'')",
+            (store, observed_at, len(items), currency),
+        ).lastrowid
+        for item in items:
+            key = (store, item["product_id"])
+            before = db.execute(
+                "SELECT s.status, s.price, s.compare_at_price, l.last_seen "
+                "FROM states s JOIN listings l USING (store, product_id) "
+                "WHERE s.store=? AND s.product_id=? ORDER BY s.run_id DESC LIMIT 1", key
+            ).fetchone()
+            if before:
+                db.execute("UPDATE listings SET last_seen=? WHERE store=? AND product_id=?",
+                           (observed_at, *key))
+            else:
+                db.execute(
+                    "INSERT INTO listings VALUES (:store,:product_id,:handle,:title,:vendor,"
+                    ":product_type,:tags,:description,:sku,:image_url,:variants,:published_at,"
+                    ":created_at,:now,:now)", {**item, "store": store, "now": observed_at})
+            db.execute("INSERT OR IGNORE INTO enriched VALUES (?,?,1,?,'live search',NULL,NULL)",
+                       (*key, brand))
+            if not before or before[:2] != (item["status"], item["price"]):
+                db.execute(
+                    "INSERT INTO states VALUES (?,?,?,?,?,?,?,?)",
+                    (*key, run_id, observed_at, before[3] if before else None, item["status"],
+                     item["price"], before[2] if before else None))
+    return len(items)
 
 
 def last_run_id(db):

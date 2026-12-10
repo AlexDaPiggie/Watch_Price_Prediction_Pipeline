@@ -14,6 +14,12 @@ PRICE_ARCHIVE_DB_PATH = Path(os.environ.get("WATCH_PRICE_ARCHIVE_DB", DATA_DIR /
 # list of known watches (brand, model, reference), from Kaggle
 REFERENCE_WATCHES_CSV = Path(os.environ.get("WATCH_REFERENCE_CSV", DATA_DIR / "reference_watches" / "Watches.csv"))
 
+# who we say we are when searching a dealer; the file must be reachable on the web
+DEALER_SEARCH_PROFILE_URL = os.environ.get(
+    "WATCH_SEARCH_PROFILE_URL",
+    "https://cdn.jsdelivr.net/gh/AlexDaPiggie/Watch_Price_Prediction_Pipeline"
+    "@sell-through-collector/dealer_search_agent_profile.json")
+
 COLLECTION_LOG_PATH = LISTINGS_DB_PATH.with_name("collect.log")
 BACKUP_SETTINGS_PATH = LISTINGS_DB_PATH.with_name("settings.json")
 DEFAULT_BACKUP_DIR = DATA_DIR / "backups"

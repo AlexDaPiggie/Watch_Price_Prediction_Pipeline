@@ -9,7 +9,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from watch_matching.brand_and_model_extractor import ALIASES
 from watch_matching.text_normalization import find_phrase, normalize
 from watch_matching.watch_identity import (
-    WatchIdentity, dial_color_in_title, normalize_brand, normalize_reference, reference_in_title,
+    WatchIdentity, dial_color_in_title, normalize_brand, normalize_reference,
+    reference_in_query, reference_in_title,
 )
 
 MIN_SIMILARITY = .22
@@ -80,8 +81,14 @@ class CatalogSearch:
         return brand, reference, dial_color_in_title(text, model) or ""
 
     def search(self, text, selected=None):
-        """match is exact, choose_variant (pick a dial), similar or unknown."""
+        """match is exact, choose_variant (pick a dial), similar or unknown.
+
+        `asked` is the brand and reference we understood, even if we do not have it.
+        """
         brand, reference, dial = self._read_selection(selected) if selected else self._read_text(text)
+        wanted = reference or (reference_in_query(text, brand) if brand else None)
+        asked = ({"brand": self.brand_names.get(brand, brand.title()), "reference": wanted}
+                 if brand and wanted else None)
         options = self.dial_variants.get((brand, reference), [])
         identity = WatchIdentity(brand, reference, dial) if reference else None
         with_dial = [i for i in options if i.dial]
@@ -94,6 +101,7 @@ class CatalogSearch:
             "variants": [self.summary(i) for i in with_dial],
             "neighbors": similar,
             "image": self.photo(watch) if watch else None,
+            "asked": asked,
         }
 
     def photo(self, watch):

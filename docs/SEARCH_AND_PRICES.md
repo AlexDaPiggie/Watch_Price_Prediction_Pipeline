@@ -12,6 +12,12 @@ Open the [search page](http://127.0.0.1:8000/) or the [API documentation](http:/
 
 Try `Rolex Daytona 126500LN black dial`, then select white. Try `Rolex Oyster Perpetual 124300` and select yellow, blue, or Celebration. Dial choices are shown when a reference has known variants. The photo links to the single-variant dealer listing that supplied it. Dial colors are read from listing titles, not from the photo.
 
+## A watch we have nothing recent on
+
+`POST /v1/appraisals` first asks all dealers through their official product search, saves the listings whose title or `Reference:` line names exactly that brand and reference, then answers. It takes 15-45 seconds, and the response field `live_lookup` says how many dealers answered and what was found. The same watch is not asked for again for six hours. Dealers that have not answered after 35 seconds are left out. The code is in `collection/live_lookup.py`.
+
+The search gives no listing date, so a watch first seen this way adds to current prices but not to the history by month listed.
+
 ## Two kinds of history
 
 - **By month listed** (`GET /v1/listing-history`, and `listing_history` in appraisals): dealer feeds keep old and sold listings with their listing date, so this reaches back to 2015. Leave `dial` out to mix all dials. The price is the last one asked, which may differ from the price on that date.
@@ -23,7 +29,7 @@ Reference numbers come from the title, or from a labelled `Reference:` line in t
 
 - A day on which one dealer listed more than 60 products is treated as a website move: those listing dates are false and are left out.
 - A month-by-listing trend needs three months with three listings each.
-
+- Prices under $50 are placeholders and are left out of the history.
 - Current asking prices: only listings seen in the last 36 hours.
 - A price range (middle 50%) needs at least three single-variant listings from two dealers with the same market and condition.
 - A trend chart needs at least three weeks with three distinct listings each.

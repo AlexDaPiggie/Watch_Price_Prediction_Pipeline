@@ -17,7 +17,7 @@ MAY_IMPORT = {
     "price_sources": {"config", "web_links", "database", "watch_matching"},
     "price_history": {"config", "web_links", "database", "watch_matching"},
     "collection": {"config", "database", "price_sources", "watch_matching"},
-    "api": {"config", "database", "watch_matching", "price_history"},
+    "api": {"config", "database", "watch_matching", "price_history", "collection"},
 }
 
 
