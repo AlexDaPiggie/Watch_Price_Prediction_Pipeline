@@ -8,7 +8,7 @@ import numpy as np
 from price_history.market_names import MARKET_NAMES
 
 # a listing counts as current only if it was seen this recently
-MAX_AGE = timedelta(hours=36)
+MAX_AGE = timedelta(days=35)  # collection is about monthly, plus a few days' slack
 MIN_LISTINGS_FOR_RANGE = 3
 
 

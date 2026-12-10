@@ -30,7 +30,7 @@ Reference numbers come from the title, or from a labelled `Reference:` line in t
 - A day on which one dealer listed more than 60 products is treated as a website move: those listing dates are false and are left out.
 - A month-by-listing trend needs three months with three listings each.
 - Prices under $50 are placeholders and are left out of the history.
-- Current asking prices: only listings seen in the last 36 hours.
+- Current asking prices: only listings seen in the last 35 days.
 - A price range (middle 50%) needs at least three single-variant listings from two dealers with the same market and condition.
 - A trend chart needs at least three weeks with three distinct listings each.
 - Auction results and dealer asking prices are never mixed.

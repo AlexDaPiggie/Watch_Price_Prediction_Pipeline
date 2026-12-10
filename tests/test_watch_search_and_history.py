@@ -85,7 +85,7 @@ def test_catalog_works_with_collector_database_without_fx(tmp_path):
     current = search_with_prices(catalog, "Rolex 126500LN black dial", now=now)
     assert current["prices"][0]["comparables"][0]["price_usd"] == 18000
     assert current["prices"][0]["range"] is None
-    future = datetime(2026, 11, 17, 12, tzinfo=timezone.utc)
+    future = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
     assert not search_with_prices(catalog, "Rolex 126500LN black dial", now=future)["prices"]
     selected = catalog.watches[WatchIdentity("rolex", "126500LN", "black")]
     rows = price_history(db_path, tmp_path / "archive.db", selected, now)
