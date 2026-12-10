@@ -44,8 +44,9 @@ def test_a_failing_step_is_reported_and_the_rest_still_runs(tmp_path):
     def broken(db_path):
         raise ValueError("no rates")
 
-    done, seen = [], []
-    code = run(tmp_path / "a.db", ["shop"], tmp_path / "out", fetch=site, log=lambda line: None,
-               notify=seen.append, steps=(("exchange rates", broken), ("cleaning", done.append)))
-    assert code == 1 and seen == [["exchange rates failed: no rates"]]
+    done, lines = [], []
+    code = run(tmp_path / "a.db", ["shop"], tmp_path / "out", fetch=site, log=lines.append,
+               steps=(("exchange rates", broken), ("cleaning", done.append)))
+    assert code == 1
+    assert [line for line in lines if line.startswith("PROBLEM")] == ["PROBLEM exchange rates failed: no rates"]
     assert done and list((tmp_path / "out").glob("*.gz"))

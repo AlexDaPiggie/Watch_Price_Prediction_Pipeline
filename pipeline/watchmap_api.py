@@ -48,12 +48,6 @@ def page():
     return FileResponse(ROOT / "watchmap" / "index.html")
 
 
-@app.get("/v1/map/points")
-def points(limit: int = Query(2400, ge=1, le=5000)):
-    _, _, watchmap = catalog()
-    return {"points": watchmap.points(limit), "catalog_size": len(watchmap.items)}
-
-
 @app.get("/v1/search")
 def search(q: str = Query(min_length=2, max_length=250)):
     _, _, watchmap = catalog()

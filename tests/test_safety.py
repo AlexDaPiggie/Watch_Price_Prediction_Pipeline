@@ -1,11 +1,11 @@
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 import pytest
 
-from pipeline import alert, backup
+from pipeline import backup
 from pipeline import store as database
-from pipeline.collect import problems_since, run
+from pipeline.collect import run
 
 
 def make_db(path, ids=(1, 2)):
@@ -57,42 +57,22 @@ def test_old_backups_are_thinned_to_days_and_months(tmp_path):
 
 
 def test_good_run_backs_up_and_reports_nothing(tmp_path):
-    seen = []
-    code = run(tmp_path / "a.db", ["shop"], tmp_path / "out", fetch=working_site,
-               log=lambda line: None, notify=seen.append)
-    assert (code, seen) == (0, [[]])
+    lines = []
+    assert run(tmp_path / "a.db", ["shop"], tmp_path / "out", fetch=working_site, log=lines.append) == 0
+    assert not any(line.startswith("PROBLEM") for line in lines)
     assert len(list((tmp_path / "out").glob("*.gz"))) == 1
 
 
 def test_failed_store_and_empty_backup_are_both_reported(tmp_path):
-    seen = []
-    code = run(tmp_path / "a.db", ["shop"], tmp_path / "out", fetch=broken_site,
-               log=lambda line: None, notify=seen.append)
-    assert code == 1
-    assert seen[0][0] == "shop: error"
-    assert seen[0][1].startswith("backup failed")
+    lines = []
+    assert run(tmp_path / "a.db", ["shop"], tmp_path / "out", fetch=broken_site, log=lines.append) == 1
+    problems = [line for line in lines if line.startswith("PROBLEM")]
+    assert problems[0] == "PROBLEM shop: error"
+    assert problems[1].startswith("PROBLEM backup failed")
 
 
 def test_crash_is_reported(tmp_path):
     (tmp_path / "a.db").write_text("this is not a database, and long enough to be read")
-    seen = []
-    assert run(tmp_path / "a.db", [], tmp_path / "out", log=lambda line: None,
-               notify=seen.append) == 1
-    assert seen[0][0].startswith("collector crashed")
-
-
-def test_missed_days_are_noticed(tmp_path):
-    make_db(tmp_path / "a.db")
-    db = database.connect(tmp_path / "a.db")
-    soon = datetime(2026, 11, 2, 12, tzinfo=timezone.utc)
-    assert problems_since(db, 1, soon) == []
-    late = datetime(2026, 11, 4, 12, tzinfo=timezone.utc)
-    assert problems_since(db, 1, late) == ["no successful run for 3.0 days before this one"]
-
-
-def test_alert_file_appears_and_clears(tmp_path):
-    path, shown = tmp_path / "ALERT.txt", []
-    alert.notify(["shop: blocked"], path, show=lambda title, body: shown.append(body))
-    assert "shop: blocked" in path.read_text() and shown == ["shop: blocked"]
-    alert.notify([], path, show=lambda title, body: shown.append(body))
-    assert not path.exists() and len(shown) == 1
+    lines = []
+    assert run(tmp_path / "a.db", [], tmp_path / "out", log=lines.append) == 1
+    assert lines[0].startswith("PROBLEM collector crashed")

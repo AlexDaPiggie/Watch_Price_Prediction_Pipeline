@@ -1,6 +1,5 @@
-"""Catalog retrieval, map projection, and comparable asking prices."""
+"""Catalog retrieval and comparable asking prices."""
 
-import math
 import re
 import sqlite3
 from collections import Counter, defaultdict
@@ -11,7 +10,6 @@ from urllib.parse import quote, urlsplit
 
 import numpy as np
 import pandas as pd
-from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from ml.brand_model import ALIASES
@@ -181,18 +179,11 @@ class WatchMap:
             self.by_reference[key.reference].add(key.brand)
         self.vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), dtype=np.float32)
         self.vectors = self.vectorizer.fit_transform([watches[key].label for key in self.items])
-        self.coords = TruncatedSVD(n_components=2, random_state=42).fit_transform(self.vectors)
-        self.coords = (self.coords - self.coords.mean(axis=0)) / np.maximum(self.coords.std(axis=0), 1e-6)
 
     def point(self, key):
         watch = self.watches[key]
-        x, y = self.coords[self.index[key]]
         return {"brand": watch.brand, "model": watch.model, "reference": key.reference,
-                "dial": key.dial, "label": watch.label, "x": float(x), "y": float(y)}
-
-    def points(self, limit=2400):
-        step = max(1, math.ceil(len(self.items) / limit))
-        return [self.point(key) for key in self.items[::step]]
+                "dial": key.dial, "label": watch.label}
 
     def neighbors(self, text, target=None, brand=None, limit=8):
         query = self.vectors[self.index[target]] if target else self.vectorizer.transform([text])
